@@ -1,0 +1,6 @@
+@BTLWebEngLish_HostAddress = http://localhost:5169
+
+GET {{BTLWebEngLish_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

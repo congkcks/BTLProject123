@@ -1,0 +1,340 @@
+﻿# BTL English Learning API Documentation
+
+## 1. Tổng Quan
+
+**Base URL**: `https://localhost:7000/api`  
+**Framework**: ASP.NET Core 8.0  
+**Authentication**: None (Public API)  
+**Content-Type**: `application/json`
+
+### Chức năng chính
+- Quản lý người dùng (đăng ký, đăng nhập)
+- Quản lý bài tập theo chủ đề
+- Theo dõi kế hoạch học tập
+- Nộp bài và chấm điểm
+- Dashboard thống kê
+
+---
+
+## 2. Cài Đặt Nhanh
+
+```bash
+git clone [repository-url]
+cd BTLWebEngLish
+dotnet restore
+dotnet ef database update
+dotnet run
+```
+
+**Swagger UI**: `https://localhost:7000/swagger`
+
+---
+
+## 3. API Endpoints
+
+### 👤 Users
+
+#### Đăng ký
+```http
+POST /api/users/register
+{
+  "username": "johndoe",
+  "email": "john@example.com", 
+  "password": "password123"
+}
+```
+
+#### Đăng nhập
+```http
+POST /api/users/login
+{
+  "email": "john@example.com",
+  "passwordHash": "password123"
+}
+```
+
+#### Lấy thông tin user
+```http
+GET /api/users/{id}
+```
+
+#### Bài tập chưa làm
+```http
+GET /api/users/users/{userId}/exercises/pending
+```
+
+### 📚 Exercises
+
+#### Lấy bài tập theo chủ đề
+```http
+GET /api/exercises/by-topic
+```
+
+**Response:**
+```json
+[
+  {
+    "topic": "Grammar",
+    "exercises": [
+      {
+        "id": 1,
+        "title": "Present Tense",
+        "exerciseType": "Grammar",
+        "materials": [...],
+        "questions": [...]
+      }
+    ]
+  }
+]
+```
+
+#### Chi tiết bài tập
+```http
+GET /api/exercises/{id}
+```
+
+### 📋 Learning Plans
+
+#### Kế hoạch học theo user
+```http
+GET /api/learningplans/user/{userId}
+```
+
+#### Tạo kế hoạch mới
+```http
+POST /api/learningplans
+{
+  "userId": 1,
+  "exerciseId": 1,
+  "planDate": "2024-01-01",
+  "status": "Pending"
+}
+```
+
+### 📝 Submissions
+
+#### Nộp bài
+```http
+POST /api/submissions
+{
+  "userId": 1,
+  "exerciseId": 1,
+  "score": 85.5,
+  "isCompleted": true,
+  "durationMinutes": 30
+}
+```
+
+#### Lấy bài làm của user
+```http
+GET /api/submissions/user/{userId}
+```
+
+### 📊 Dashboard
+
+#### Tổng quan
+```http
+GET /api/dashboard/summary/{userId}
+```
+
+**Response:**
+```json
+{
+  "streakDays": 5,
+  "predictedScore": 685,
+  "completedLessons": 10,
+  "totalLessons": 25,
+  "studyTimeHours": 12
+}
+```
+
+#### Tiến độ học tập
+```http
+GET /api/dashboard/progress/{userId}
+```
+
+#### Kế hoạch hôm nay
+```http
+GET /api/dashboard/today/{userId}
+```
+
+#### Kết quả gần đây
+```http
+GET /api/dashboard/recent-results/{userId}
+```
+
+---
+
+## 4. Ví Dụ Code
+
+### JavaScript (Frontend)
+
+```javascript
+const API_BASE = 'https://localhost:7000/api';
+
+// Đăng ký user
+async function registerUser(userData) {
+  const response = await fetch(`${API_BASE}/users/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(userData)
+  });
+  return response.json();
+}
+
+// Lấy bài tập theo chủ đề
+async function getExercisesByTopic() {
+  const response = await fetch(`${API_BASE}/exercises/by-topic`);
+  return response.json();
+}
+
+// Nộp bài
+async function submitExercise(submission) {
+  const response = await fetch(`${API_BASE}/submissions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(submission)
+  });
+  return response.json();
+}
+
+// Lấy dashboard
+async function getDashboard(userId) {
+  const response = await fetch(`${API_BASE}/dashboard/summary/${userId}`);
+  return response.json();
+}
+```
+
+### C# Client
+
+```csharp
+public class ApiClient
+{
+    private readonly HttpClient _http = new();
+    private const string BaseUrl = "https://localhost:7000/api";
+
+    public async Task<T> PostAsync<T>(string endpoint, object data)
+    {
+        var json = JsonSerializer.Serialize(data);
+        var content = new StringContent(json, Encoding.UTF8, "application/json");
+        var response = await _http.PostAsync($"{BaseUrl}/{endpoint}", content);
+        var result = await response.Content.ReadAsStringAsync();
+        return JsonSerializer.Deserialize<T>(result);
+    }
+
+    public async Task<T> GetAsync<T>(string endpoint)
+    {
+        var response = await _http.GetAsync($"{BaseUrl}/{endpoint}");
+        var result = await response.Content.ReadAsStringAsync();
+        return JsonSerializer.Deserialize<T>(result);
+    }
+}
+```
+
+---
+
+## 5. Error Handling
+
+### HTTP Status Codes
+- **200**: OK
+- **400**: Bad Request (dữ liệu không hợp lệ)
+- **401**: Unauthorized (sai thông tin đăng nhập)
+- **404**: Not Found (không tìm thấy)
+
+### Common Errors
+```json
+// Email đã tồn tại
+{ "message": "Email đã tồn tại" }
+
+// Sai thông tin đăng nhập  
+{ "message": "Sai email hoặc mật khẩu" }
+
+// User không tồn tại
+{ "message": "User không tồn tại" }
+```
+
+### Error Handling Example
+```javascript
+async function apiCall(url, options = {}) {
+  try {
+    const response = await fetch(url, options);
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.message);
+    }
+    return await response.json();
+  } catch (error) {
+    console.error('API Error:', error.message);
+    throw error;
+  }
+}
+```
+
+---
+
+## 6. Data Models
+
+### User Registration
+```typescript
+interface UserRegisterDto {
+  username: string;
+  email: string;
+  password: string;
+}
+```
+
+### Exercise
+```typescript
+interface Exercise {
+  id: number;
+  title: string;
+  exerciseType: string;
+  topic: string;
+  materials: Material[];
+  questions: Question[];
+}
+```
+
+### Submission
+```typescript
+interface Submission {
+  userId: number;
+  exerciseId: number;
+  score: number;
+  isCompleted: boolean;
+  durationMinutes: number;
+}
+```
+
+---
+
+## 7. Quick Reference
+
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `/users/register` | POST | Đăng ký |
+| `/users/login` | POST | Đăng nhập |
+| `/exercises/by-topic` | GET | Lấy bài tập |
+| `/submissions` | POST | Nộp bài |
+| `/dashboard/summary/{userId}` | GET | Thống kê |
+
+---
+
+## 8. Production Notes
+
+⚠️ **Cần implement cho production:**
+- JWT Authentication
+- Password hashing
+- Rate limiting
+- Input validation
+- Error logging
+
+📱 **Frontend Integration:**
+- Sử dụng Axios hoặc Fetch API
+- Implement error boundaries
+- Add loading states
+- Cache dashboard data
+
+🔗 **Useful Links:**
+- Swagger: `https://localhost:7000/swagger`
+- Test với Postman: Import Swagger JSON
